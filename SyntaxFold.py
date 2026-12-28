@@ -60,23 +60,29 @@ def get_all_positions(view,marker_pair):
               "Aborting request.")
         return None, None
 
-    start_positions = []
-    end_positions = []
+    def find_markers(patterns):
+        if isinstance(patterns, str):
+            patterns = [patterns]
+        for pattern in patterns:
+            for match in view.find_all(pattern):
+                yield match
 
     # fill start positions
-    start_markers = view.find_all(start_marker)
-    for marker in start_markers:
-        start_positions.append(view.line(marker.end()).end())
+    start_positions = sorted({
+        view.line(marker.end()).end() for marker in find_markers(start_marker)
+    })
 
     # fill end positions
     if end_marker is not None:
-        end_markers = view.find_all(end_marker)
-        for marker in end_markers:
-            end_positions.append(view.line(marker.begin()).begin()-1)
+        end_positions = sorted({
+            view.line(marker.begin()).begin() - 1
+            for marker in find_markers(end_marker)
+        })
 
     # If no end marker specified
     # utilize the next start marker as the end position
     else:
+        end_positions = []
         for index in range(0, len(start_positions)-1):
             end_positions.append(view.line(start_positions[index+1]).begin()-1)
         end_positions.append(view.size())
@@ -85,7 +91,8 @@ def get_all_positions(view,marker_pair):
     start_positions_len = len(start_positions)
 
     if start_positions_len == 0 and end_positions_len == 0:
-        print("SyntaxFold: No start markers or end markers found for: \n Start marker: \""+start_marker+"\" and end marker: \""+end_marker+"\"\n Skipping marker entry")
+        print("SyntaxFold: No start markers or end markers found for: "
+              "{!r}, {!r}. Skipping marker entry".format(start_marker, end_marker))
         return None, None
 
     return start_positions, end_positions
